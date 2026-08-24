@@ -1,19 +1,31 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.database import get_db, init_db
+from contextlib import asynccontextmanager
+
+from app.database import get_db, init_db, close_db
 from app.crud import UserCRUD, AdCRUD
 from app.schemas import UserCreate, UserResponse, AdCreate, AdResponse, Token
 from app.security import get_password_hash, verify_password, create_access_token, get_current_user
 
-app = FastAPI(title="GHealth Backend", version="1.0.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    await init_db()
+    yield
+    # Shutdown
+    await close_db()
 
-@app.on_event("startup")
-async def startup():
-    await init_db()  # In prod, use Alembic migrations in an Init Container
+app = FastAPI(
+    title="GHealth Backend",
+    version="1.0.0",
+    description="G-Healthmatics Ads Platform Backend API",
+    lifespan=lifespan
+)
 
 @app.get("/health")
-async def health(): return {"status": "ok", "service": "ghealth-backend"}
+async def health():
+    return {"status": "ok", "service": "ghealth-backend"}
 
 @app.post("/api/v1/auth/register", response_model=UserResponse, status_code=201)
 async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
